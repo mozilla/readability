@@ -143,7 +143,7 @@ Readability.prototype = {
       /and|article|body|column|content|main|mathjax|shadow/i,
 
     positive:
-      /article|body|content|entry|hentry|h-entry|main|page|pagination|post|text|blog|story/i,
+      /article|body|content|entry|hentry|h-entry|main|mw-heading|page|pagination|post|text|blog|story/i,
     negative:
       /-ad-|hidden|^hid$| hid$| hid |^hid |banner|combx|comment|com-|contact|footer|gdpr|masthead|media|meta|outbrain|promo|related|scroll|share|shoutbox|sidebar|skyscraper|sponsor|shopping|tags|widget/i,
     extraneous:
@@ -2593,6 +2593,7 @@ Readability.prototype = {
             !isList &&
             !isFigureChild &&
             headingDensity < 0.9 &&
+            weight < 25 &&
             contentLength < 25 &&
             (img === 0 || img > 2) &&
             linkDensity > 0

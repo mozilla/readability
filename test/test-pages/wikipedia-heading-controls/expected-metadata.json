@@ -1,0 +1,10 @@
+{
+  "readerable": true,
+  "title": "Reader example",
+  "byline": null,
+  "excerpt": "A reader should be able to follow the structure of a long article, including its short section headings. This example contains ordinary article text with several sentences, enough detail to identify the main content, and no navigation links. Section editing controls belong to the publishing interface rather than the article itself.",
+  "siteName": null,
+  "dir": null,
+  "lang": "en",
+  "publishedTime": null
+}
