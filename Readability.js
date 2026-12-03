@@ -199,6 +199,10 @@ Readability.prototype = {
 
   ALTER_TO_DIV_EXCEPTIONS: ["DIV", "ARTICLE", "SECTION", "P", "OL", "UL"],
 
+  // Elements that are only valid inside a table.
+  TABLE_ROW_CONTAINERS: ["THEAD", "TBODY", "TFOOT", "TR"],
+  TABLE_CELLS: ["CAPTION", "TH", "TD"],
+
   PRESENTATIONAL_ATTRIBUTES: [
     "align",
     "background",
@@ -835,6 +839,8 @@ Readability.prototype = {
     this._cleanConditionally(articleContent, "ul");
     this._cleanConditionally(articleContent, "div");
 
+    this._replaceOrphanedTableParts(articleContent);
+
     // replace H1 with H2 as H1 should be only title that is displayed separately
     this._replaceNodeTags(
       this._getAllNodesWithTag(articleContent, ["h1"]),
@@ -888,6 +894,40 @@ Readability.prototype = {
             );
             table.parentNode.replaceChild(cell, table);
           }
+        }
+      }
+    );
+  },
+
+  /**
+   * Replace table rows and cells that are no longer inside a table, because
+   * only a part of their table was picked, or the table was turned into a div.
+   * Left alone, they would be invalid markup.
+   *
+   * @param Element
+   * @return void
+   **/
+  _replaceOrphanedTableParts(articleContent) {
+    var isOrphaned = node => !this._hasAncestorTag(node, "table", -1);
+
+    this._forEachNode(
+      this._getAllNodesWithTag(articleContent, this.TABLE_ROW_CONTAINERS),
+      function (node) {
+        if (isOrphaned(node)) {
+          this._setNodeTag(node, "DIV");
+        }
+      }
+    );
+    this._forEachNode(
+      this._getAllNodesWithTag(articleContent, this.TABLE_CELLS),
+      function (node) {
+        if (isOrphaned(node)) {
+          this._setNodeTag(
+            node,
+            this._everyNode(node.childNodes, this._isPhrasingContent)
+              ? "P"
+              : "DIV"
+          );
         }
       }
     );
@@ -1423,6 +1463,31 @@ Readability.prototype = {
           parentOfTopCandidate = parentOfTopCandidate.parentNode;
         }
 
+        // Rows are meaningless without their table, so if the top candidate is
+        // a part of a data table, use the whole table instead. Nested tables hint
+        // at a layout table, even if they make it look like a data table.
+        this._markDataTables(page);
+        if (this.TABLE_ROW_CONTAINERS.includes(topCandidate.tagName)) {
+          var table = topCandidate;
+          while (table && table.tagName !== "TABLE") {
+            table = table.parentNode;
+          }
+          if (
+            table &&
+            table._readabilityDataTable &&
+            !table.getElementsByTagName("table")[0]
+          ) {
+            if (!table.readability) {
+              this._initializeNode(table);
+            }
+            table.readability.contentScore = Math.max(
+              table.readability.contentScore,
+              topCandidate.readability.contentScore
+            );
+            topCandidate = table;
+          }
+        }
+
         // If the top candidate is the only child, use parent instead. This will help sibling
         // joining logic when adjacent content is actually located in parent's sibling node.
         parentOfTopCandidate = topCandidate.parentNode;
@@ -1510,7 +1575,10 @@ Readability.prototype = {
         if (append) {
           this.log("Appending node:", sibling);
 
-          if (!this.ALTER_TO_DIV_EXCEPTIONS.includes(sibling.nodeName)) {
+          if (
+            !this.ALTER_TO_DIV_EXCEPTIONS.includes(sibling.nodeName) &&
+            !sibling._readabilityDataTable
+          ) {
             // We have a node that isn't a common block level element, like a form or td tag.
             // Turn it into a div so it doesn't get filtered out later by accident.
             this.log("Altering sibling:", sibling, "to div.");
