@@ -1051,6 +1051,9 @@ Readability.prototype = {
     }
 
     var pageCacheHtml = page.innerHTML;
+    // Pages that require Trusted Types refuse a string assigned to innerHTML,
+    // so keep the nodes too, where the DOM can clone them.
+    var pageCacheNodes = page.cloneNode ? page.cloneNode(true) : null;
 
     while (true) {
       this.log("Starting grabArticle loop");
@@ -1571,8 +1574,18 @@ Readability.prototype = {
       var textLength = this._getInnerText(articleContent, true).length;
       if (textLength < this._charThreshold) {
         parseSuccessful = false;
-        // eslint-disable-next-line no-unsanitized/property
-        page.innerHTML = pageCacheHtml;
+        if (pageCacheNodes) {
+          var restored = pageCacheNodes.cloneNode(true);
+          while (page.firstChild) {
+            page.firstChild.remove();
+          }
+          while (restored.firstChild) {
+            page.appendChild(restored.firstChild);
+          }
+        } else {
+          // eslint-disable-next-line no-unsanitized/property
+          page.innerHTML = pageCacheHtml;
+        }
 
         this._attempts.push({
           articleContent,
@@ -1950,8 +1963,13 @@ Readability.prototype = {
       // document contents, so doing this should be safe.
       // (Also we heavily discourage people from allowing script to
       // run at all in this document...)
-      // eslint-disable-next-line no-unsanitized/property
-      tmp.innerHTML = noscript.innerHTML;
+      try {
+        // eslint-disable-next-line no-unsanitized/property
+        tmp.innerHTML = noscript.innerHTML;
+      } catch (e) {
+        // Pages that require Trusted Types refuse it: leave this image as it is.
+        return;
+      }
 
       // If noscript has previous sibling and it only contains image,
       // replace it with noscript content. However we also keep old
