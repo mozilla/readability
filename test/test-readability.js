@@ -340,6 +340,27 @@ describe("Readability API", function () {
       expect(content).eql(expected_xhtml);
     });
 
+    it("should parse documents that refuse strings assigned to innerHTML", function () {
+      // As pages that require Trusted Types do. The short text makes
+      // Readability try again, and the <noscript> image makes it unwrap it.
+      var dom = new JSDOM(
+        "<p>Lorem ipsum dolor sit amet, consectetur adipiscing elit.</p>" +
+          '<p><img class="lazy"><noscript><img src="cat.jpg"></noscript></p>'
+      );
+      var proto = dom.window.Element.prototype;
+      var getter = Object.getOwnPropertyDescriptor(proto, "innerHTML").get;
+      Object.defineProperty(proto, "innerHTML", {
+        get: getter,
+        set() {
+          throw new TypeError(
+            "This document requires 'TrustedHTML' assignment."
+          );
+        },
+      });
+      var result = new Readability(dom.window.document).parse();
+      expect(result.textContent).to.include("Lorem ipsum dolor sit amet");
+    });
+
     it("should use custom video regex sent as option", function () {
       var dom = new JSDOM(
         "<p>Lorem ipsum dolor sit amet, consectetur adipiscing elit. Nunc mollis leo lacus, vitae semper nisl ullamcorper ut.</p>" +
