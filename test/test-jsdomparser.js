@@ -515,6 +515,22 @@ describe("Script parsing", function () {
   });
 });
 
+describe("Unterminated comments", function () {
+  it("should discard the rest of the input after an unclosed comment", function () {
+    var html = "<p>Hello</p><!-- never closed <p>World</p>";
+    var doc = new JSDOMParser().parse(html);
+    expect(doc.childNodes.length).eql(1);
+    expect(doc.firstChild.tagName).eql("P");
+    expect(doc.firstChild.textContent).eql("Hello");
+  });
+
+  it("should stop at the end of input when an unclosed comment is inside an element", function () {
+    var parser = new JSDOMParser();
+    parser.parse("<div><p>Hello</p><!-- never closed <p>World</p></div>");
+    expect(parser.errorState).to.contain("expected '</div>'");
+  });
+});
+
 describe("Tag local name case handling", function () {
   it("should lowercase tag names", function () {
     var html = "<DIV><svG><clippath/></svG></DIV>";
