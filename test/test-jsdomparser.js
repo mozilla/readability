@@ -515,6 +515,65 @@ describe("Script parsing", function () {
   });
 });
 
+describe("Unterminated comments and tokens", function () {
+  it("should discard the rest of the input after an unclosed comment", function () {
+    var html = "<p>Hello</p><!-- never closed <p>World</p>";
+    var doc = new JSDOMParser().parse(html);
+    expect(doc.childNodes.length).eql(1);
+    expect(doc.firstChild.tagName).eql("P");
+    expect(doc.firstChild.textContent).eql("Hello");
+  });
+
+  it("should stop at the end of input when an unclosed comment is inside an element", function () {
+    var parser = new JSDOMParser();
+    parser.parse("<div><p>Hello</p><!-- never closed <p>World</p></div>");
+    expect(parser.errorState).to.contain("expected '</div>'");
+  });
+
+  it("should move the cursor to the end of input when the target is missing", function () {
+    // Regression test for a cursor rewind in discardTo() that caused an
+    // infinite loop and unbounded memory growth.
+    var parser = new JSDOMParser();
+    parser.html = "<div><!-- never closed";
+    parser.currentChar = 5;
+    parser.discardTo("-->");
+    expect(parser.currentChar).eql(parser.html.length);
+  });
+
+  it("should not rewind the parser on an unclosed comment after offset 2", function () {
+    var parser = new JSDOMParser();
+    var doc = parser.parse("<div><!-- never closed");
+    expect(doc.childNodes.length).eql(0);
+    expect(parser.errorState).to.contain("expected '</div>'");
+  });
+
+  it("should terminate on an unterminated comment token at end of input", function () {
+    var parser = new JSDOMParser();
+    parser.parse("<div><p>Hello</p><!--");
+    expect(parser.errorState).to.contain("expected '</div>'");
+  });
+
+  it("should terminate on an unterminated markup declaration", function () {
+    var parser = new JSDOMParser();
+    parser.parse("<div><p>Hello</p><!doctype html");
+    expect(parser.errorState).to.contain("expected '</div>'");
+  });
+
+  it("should terminate on an unterminated tag", function () {
+    var parser = new JSDOMParser();
+    parser.parse("<div><p>Hello</p><span");
+    expect(parser.errorState).to.contain("expected '</div>'");
+  });
+
+  it("should still parse terminated comments", function () {
+    var html = "<div><p>A</p><!-- a comment --><p>B</p></div>";
+    var doc = new JSDOMParser().parse(html);
+    var div = doc.getElementsByTagName("div")[0];
+    expect(div.children.length).eql(2);
+    expect(div.textContent).eql("AB");
+  });
+});
+
 describe("Tag local name case handling", function () {
   it("should lowercase tag names", function () {
     var html = "<DIV><svG><clippath/></svG></DIV>";
