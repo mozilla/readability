@@ -1118,11 +1118,12 @@
      * and including the matched string.
      */
     discardTo(str) {
-      var index = this.html.indexOf(str, this.currentChar) + str.length;
+      var index = this.html.indexOf(str, this.currentChar);
       if (index === -1) {
         this.currentChar = this.html.length;
+        return;
       }
-      this.currentChar = index;
+      this.currentChar = index + str.length;
     },
 
     /**
