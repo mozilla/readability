@@ -59,6 +59,46 @@ You may need to make the `tidy` binary executable before that script will succee
 
     
 
+#### Capturing a page rendered by JavaScript
+
+The generator downloads HTML without running the page's scripts. If the article
+appears only after JavaScript runs, save the rendered HTML instead. For example,
+with [Playwright](https://playwright.dev/docs/library) and its Firefox browser
+installed, run the following from the repository root in a POSIX shell.
+Replace the URL and choose a selector that becomes visible when the article
+content is ready. An empty container may already exist at page load.
+
+```sh
+node - 'https://example.com/article' 'article p' <<'JS'
+const { firefox } = require("playwright");
+const [, , url, selector] = process.argv;
+
+(async () => {
+  const browser = await firefox.launch();
+  try {
+    const page = await browser.newPage();
+    await page.goto(url);
+    await page.waitForSelector(selector);
+    require("fs").writeFileSync("rendered.html", await page.content());
+  } finally {
+    await browser.close();
+  }
+})();
+JS
+```
+
+After the capture succeeds, use a new test name. If the test already has a
+`source.html`, the generator reuses it and ignores the supplied URL.
+
+```sh
+file_url=$(node -p "require('url').pathToFileURL('rendered.html').href")
+node test/generate-testcase.js dynamic-article "$file_url"
+npm test -- -g dynamic-article
+```
+
+Check that `test/test-pages/dynamic-article/expected.html` contains the article
+text you wanted to test. You can then remove the temporary `rendered.html`.
+
 ## Pull Requests
 
 We're always happy to see pull requests to improve readability.
