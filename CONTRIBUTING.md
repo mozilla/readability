@@ -87,6 +87,14 @@ const [, , url, selector] = process.argv;
 JS
 ```
 
+If you already have [Moli](https://github.com/lexmount/moli) installed, you can
+use it as an alternative for the capture step. Replace the URL and selector just
+as in the Playwright example.
+
+```sh
+moli fetch 'https://example.com/article' --wait-selector 'article p' --dump html > rendered.html
+```
+
 After the capture succeeds, use a new test name. If the test already has a
 `source.html`, the generator reuses it and ignores the supplied URL.
 
@@ -123,4 +131,3 @@ and create a commit and Git tag for the release.
 
 Ensure significant changes are added to `CHANGELOG.md`. Do not add
 changes that only affect tests or documentation.
-
