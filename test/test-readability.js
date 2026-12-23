@@ -287,6 +287,71 @@ describe("Readability API", function () {
   describe("#parse", function () {
     var exampleSource = testPages[0].source;
 
+    describe("table extraction", function () {
+      var head = "<thead><tr><th>Name</th><th>Count</th></tr></thead>";
+      var shortRow = "<tr><td>Other</td><td>10</td></tr>";
+      var longRow = `<tr><td>${"x".repeat(25)}</td><td>12</td></tr>`;
+
+      function checkTable(source, expected = source) {
+        var html = `<html><body>${source}</body></html>`;
+        for (var doc of [
+          new JSDOM(html).window.document,
+          new JSDOMParser().parse(html),
+        ]) {
+          var content = new Readability(doc).parse().content;
+          // Check the serialized HTML before a browser can discard orphaned tags.
+          expect(content).not.to.match(/<div\b[^>]*>\s*<(tr|td)\b/i);
+          expect(content).eql(
+            `<div id="readability-page-1" class="page">${expected}</div>`
+          );
+        }
+      }
+
+      for (let length of [24, 25, 50]) {
+        it(`should preserve the whole table with ${length}-character cells`, function () {
+          var row = `<tr><td>${"x".repeat(length)}</td><td>12</td></tr>`;
+          checkTable(`<table>${head}<tbody>${row.repeat(3)}</tbody></table>`);
+        });
+      }
+
+      it("should keep the header and other rows when one tr scores highest", function () {
+        var rows = shortRow + longRow + shortRow;
+        checkTable(`<table>${head}<tbody>${rows}</tbody></table>`);
+      });
+
+      it("should keep the body when thead is selected", function () {
+        checkTable(
+          `<table><thead>${longRow}</thead><tbody>${shortRow}</tbody></table>`
+        );
+      });
+
+      it("should keep the body when tfoot is selected", function () {
+        checkTable(
+          `<table><tbody>${shortRow}</tbody><tfoot>${longRow}</tfoot></table>`
+        );
+      });
+
+      it("should preserve a table without a thead", function () {
+        checkTable(`<table><tbody>${longRow.repeat(3)}</tbody></table>`);
+      });
+
+      it("should preserve only the nearest table in a nested layout", function () {
+        var inner = `<table>${head}<tbody>${longRow.repeat(6)}</tbody></table>`;
+        checkTable(
+          `<table><tbody><tr><td>Menu</td><td>${inner}</td></tr></tbody></table>`,
+          inner
+        );
+      });
+
+      it("should still extract a single td from a layout table", function () {
+        var article = "<p>This is the article in the layout table.</p>";
+        checkTable(
+          `<table><tbody><tr><td>Menu</td><td>${article}</td></tr></tbody></table>`,
+          `<div>${article}</div>`
+        );
+      });
+    });
+
     it("shouldn't parse oversized documents as per configuration", function () {
       var doc = new JSDOMParser().parse("<html><div>yo</div></html>");
       expect(function () {
