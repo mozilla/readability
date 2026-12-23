@@ -197,7 +197,15 @@ Readability.prototype = {
     "UL",
   ]),
 
-  ALTER_TO_DIV_EXCEPTIONS: ["DIV", "ARTICLE", "SECTION", "P", "OL", "UL"],
+  ALTER_TO_DIV_EXCEPTIONS: [
+    "DIV",
+    "ARTICLE",
+    "SECTION",
+    "P",
+    "OL",
+    "UL",
+    "TABLE",
+  ],
 
   PRESENTATIONAL_ATTRIBUTES: [
     "align",
@@ -1433,6 +1441,19 @@ Readability.prototype = {
           topCandidate = parentOfTopCandidate;
           parentOfTopCandidate = topCandidate.parentNode;
         }
+
+        // Rows and row groups need their enclosing table. Keep individual cells
+        // eligible for extraction on their own in layout tables.
+        if (["TR", "THEAD", "TBODY", "TFOOT"].includes(topCandidate.tagName)) {
+          var table = this._getNodeAncestors(topCandidate, 2).find(
+            ancestor => ancestor.tagName === "TABLE"
+          );
+          // As in _markDataTables, nested tables suggest a layout table.
+          if (table && !table.getElementsByTagName("table")[0]) {
+            topCandidate = table;
+          }
+        }
+
         if (!topCandidate.readability) {
           this._initializeNode(topCandidate);
         }
