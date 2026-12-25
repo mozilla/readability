@@ -1369,7 +1369,12 @@ Readability.prototype = {
         var MINIMUM_TOPCANDIDATES = 3;
         if (alternativeCandidateAncestors.length >= MINIMUM_TOPCANDIDATES) {
           parentOfTopCandidate = topCandidate.parentNode;
-          while (parentOfTopCandidate.tagName !== "BODY") {
+          while (
+            parentOfTopCandidate &&
+            parentOfTopCandidate.tagName !== "BODY" &&
+            parentOfTopCandidate.parentNode &&
+            parentOfTopCandidate.parentNode.tagName
+          ) {
             var listsContainingThisAncestor = 0;
             for (
               var ancestorIndex = 0;
@@ -1405,7 +1410,12 @@ Readability.prototype = {
         var lastScore = topCandidate.readability.contentScore;
         // The scores shouldn't get too low.
         var scoreThreshold = lastScore / 3;
-        while (parentOfTopCandidate.tagName !== "BODY") {
+        while (
+          parentOfTopCandidate &&
+          parentOfTopCandidate.tagName !== "BODY" &&
+          parentOfTopCandidate.parentNode &&
+          parentOfTopCandidate.parentNode.tagName
+        ) {
           if (!parentOfTopCandidate.readability) {
             parentOfTopCandidate = parentOfTopCandidate.parentNode;
             continue;
@@ -1427,7 +1437,10 @@ Readability.prototype = {
         // joining logic when adjacent content is actually located in parent's sibling node.
         parentOfTopCandidate = topCandidate.parentNode;
         while (
-          parentOfTopCandidate.tagName != "BODY" &&
+          parentOfTopCandidate &&
+          parentOfTopCandidate.tagName !== "BODY" &&
+          parentOfTopCandidate.parentNode &&
+          parentOfTopCandidate.parentNode.tagName &&
           parentOfTopCandidate.children.length == 1
         ) {
           topCandidate = parentOfTopCandidate;
