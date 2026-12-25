@@ -356,6 +356,92 @@ describe("Readability API", function () {
       }).parse().content;
       expect(content).eql(expected_xhtml);
     });
+
+    it("should handle candidate elements outside body in JSDOMParser and jsdom", function () {
+      var paragraph =
+        "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.";
+      var jsdomParserDoc = new JSDOMParser().parse(
+        "<html><div><p>" +
+          paragraph +
+          "</p><p>" +
+          paragraph +
+          "</p></div><body></body></html>"
+      );
+      var jsdomParserResult = new Readability(jsdomParserDoc, {
+        charThreshold: 20,
+      }).parse();
+      expect(jsdomParserResult).to.not.be.null;
+      expect(jsdomParserResult.textContent).to.include(paragraph);
+      expect(jsdomParserDoc.documentElement.tagName).eql("HTML");
+
+      var dom = new JSDOM("<html><head></head><body></body></html>");
+      var doc = dom.window.document;
+      var container = doc.createElement("div");
+      for (var i = 0; i < 2; i++) {
+        var p = doc.createElement("p");
+        p.textContent = paragraph;
+        container.appendChild(p);
+      }
+      doc.head.appendChild(container);
+      var jsdomResult = new Readability(doc, { charThreshold: 20 }).parse();
+      expect(jsdomResult).to.not.be.null;
+      expect(jsdomResult.textContent).to.include(paragraph);
+      expect(doc.documentElement.tagName).eql("HTML");
+    });
+
+    it("should not promote topCandidate to documentElement with competing candidates outside body", function () {
+      var dom = new JSDOM("<html><head></head><body></body></html>");
+      var doc = dom.window.document;
+      for (var i = 0; i < 4; i++) {
+        var section = doc.createElement("div");
+        var p1 = doc.createElement("p");
+        p1.textContent =
+          "Section " +
+          i +
+          ": Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt.";
+        var p2 = doc.createElement("p");
+        p2.textContent =
+          "More text for section " +
+          i +
+          ", with commas, ensuring it qualifies as a top candidate.";
+        section.appendChild(p1);
+        section.appendChild(p2);
+        doc.documentElement.appendChild(section);
+      }
+      var result = new Readability(doc, { charThreshold: 20 }).parse();
+      expect(result).to.not.be.null;
+      for (var j = 0; j < 4; j++) {
+        expect(result.textContent).to.include("Section " + j + ":");
+      }
+      expect(doc.documentElement).to.not.be.null;
+      expect(doc.documentElement.tagName).eql("HTML");
+    });
+
+    it("should not promote single-child candidate outside body to HTML or Document", function () {
+      var dom = new JSDOM(
+        '<html><head></head><body style="display: none"></body></html>'
+      );
+      var doc = dom.window.document;
+      var outer = doc.createElement("div");
+      var inner = doc.createElement("div");
+      var p1 = doc.createElement("p");
+      p1.textContent =
+        "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt.";
+      var p2 = doc.createElement("p");
+      p2.textContent =
+        "Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo.";
+      inner.appendChild(p1);
+      inner.appendChild(p2);
+      outer.appendChild(inner);
+      doc.head.appendChild(outer);
+
+      var result = new Readability(doc, { charThreshold: 20 }).parse();
+      expect(result).to.not.be.null;
+      expect(result.textContent).to.include("Lorem ipsum dolor sit amet");
+      expect(result.textContent).to.include("Ut enim ad minim veniam");
+      expect(doc.documentElement).to.not.be.null;
+      expect(doc.documentElement.tagName).eql("HTML");
+    });
   });
 });
 
