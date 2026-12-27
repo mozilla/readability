@@ -1453,6 +1453,7 @@ Readability.prototype = {
       // Keep potential top candidate's parent node to try to get text direction of it later.
       parentOfTopCandidate = topCandidate.parentNode;
       var siblings = parentOfTopCandidate.children;
+      let articleLinks;
 
       for (var s = 0, sl = siblings.length; s < sl; s++) {
         var sibling = siblings[s];
@@ -1489,6 +1490,22 @@ Readability.prototype = {
               siblingScoreThreshold
           ) {
             append = true;
+          } else if (
+            sibling.nodeName === "DIV" &&
+            /(?:^|\s)footnotes?(?:\s|$)/i.test(sibling.className)
+          ) {
+            // Short footnotes may score too low even when the article cites them.
+            if (!articleLinks) {
+              articleLinks = new Set(
+                Array.from(topCandidate.getElementsByTagName("a"), link =>
+                  link.getAttribute("href")
+                )
+              );
+            }
+            append = this._someNode(
+              sibling.getElementsByTagName("li"),
+              item => item.id && articleLinks.has("#" + item.id)
+            );
           } else if (sibling.nodeName === "P") {
             var linkDensity = this._getLinkDensity(sibling);
             var nodeContent = this._getInnerText(sibling);

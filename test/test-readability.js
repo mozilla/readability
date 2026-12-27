@@ -340,6 +340,22 @@ describe("Readability API", function () {
       expect(content).eql(expected_xhtml);
     });
 
+    it("should keep sibling footnotes linked from the article", function () {
+      const source =
+        "<html><body><article><div>" +
+        "<p>This paragraph is long enough to count as article content.</p>".repeat(
+          10
+        ) +
+        '<p>A claim<sup><a href="#fn:1">1</a></sup>.</p></div>' +
+        '<div class="footnote"><ol><li id="fn:1">Source.</li></ol></div>' +
+        '<div class="footnotes"><ol><li id="fn:2">Other.</li></ol></div>' +
+        "</article></body></html>";
+      const content = new Readability(new JSDOM(source).window.document).parse()
+        .content;
+      expect(content).to.contain('id="fn:1"');
+      expect(content).not.to.contain('id="fn:2"');
+    });
+
     it("should use custom video regex sent as option", function () {
       var dom = new JSDOM(
         "<p>Lorem ipsum dolor sit amet, consectetur adipiscing elit. Nunc mollis leo lacus, vitae semper nisl ullamcorper ut.</p>" +
