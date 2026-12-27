@@ -13,6 +13,8 @@ reasonable).
 
 ## [Unreleased]
 
+- [Keep linked footnotes in a separate block next to the article text](https://github.com/mozilla/readability/issues/945)
+
 ## [0.6.0] - 2025-03-03
 
 - [Add Parsely tags as a fallback metadata source](https://github.com/mozilla/readability/pull/865)
