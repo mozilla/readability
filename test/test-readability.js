@@ -294,6 +294,39 @@ describe("Readability API", function () {
       }).to.Throw("Aborting parsing document; 2 elements found");
     });
 
+    const documentParsers = {
+      jsdom: source => new JSDOM(source).window.document,
+      JSDOMParser: source => new JSDOMParser().parse(source),
+    };
+
+    for (const [name, parseDocument] of Object.entries(documentParsers)) {
+      it(`keeps the highest-scoring section inside a layout widget (${name})`, function () {
+        const introduction =
+          "An archivist catalogued the town council's meeting records, describing how the late spring floods affected access to the station and why the council scheduled a second hearing.";
+        const testimony =
+          "The clerk recorded three proposals, which covered temporary crossings, school access, and maintenance. The members agreed to take testimony and meet again.";
+        const doc = parseDocument(`<html><body><section id="main-content">
+          <h1>Town council meeting records</h1>
+          <div id="background">
+            ${`<p>${introduction}</p>`.repeat(4)}
+            <div class="record-widget"><div><p><a href="/catalog">Browse the catalog</a></p></div></div>
+            <div class="record-widget">
+              <div class="reading-column">
+                <h2><a id="transcript"></a>Transcript</h2>
+                ${`<p>${testimony}</p>`.repeat(14)}
+              </div>
+            </div>
+          </div>
+        </section></body></html>`);
+        const article = new Readability(doc).parse();
+
+        expect(article.content).to.include('id="transcript"');
+        expect(article.textContent).to.include(introduction);
+        expect(article.textContent).to.include(testimony);
+        expect(article.textContent).not.to.include("Browse the catalog");
+      });
+    }
+
     it("should run _cleanClasses with default configuration", function () {
       var doc = new JSDOMParser().parse(exampleSource);
       var parser = new Readability(doc);

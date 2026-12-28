@@ -789,7 +789,7 @@ Readability.prototype = {
    * @param Element
    * @return void
    **/
-  _prepArticle(articleContent) {
+  _prepArticle(articleContent, highestScoringCandidate) {
     this._cleanStyles(articleContent);
 
     // Check for data tables before we continue, to avoid removing items in
@@ -833,7 +833,7 @@ Readability.prototype = {
     // that will affect these
     this._cleanConditionally(articleContent, "table");
     this._cleanConditionally(articleContent, "ul");
-    this._cleanConditionally(articleContent, "div");
+    this._cleanConditionally(articleContent, "div", highestScoringCandidate);
 
     // replace H1 with H2 as H1 should be only title that is displayed separately
     this._replaceNodeTags(
@@ -1535,7 +1535,7 @@ Readability.prototype = {
         this.log("Article content pre-prep: " + articleContent.innerHTML);
       }
       // So we have all of the content that we need. Now we clean it up for presentation.
-      this._prepArticle(articleContent);
+      this._prepArticle(articleContent, topCandidates[0]);
       if (this._debug) {
         this.log("Article content post-prep: " + articleContent.innerHTML);
       }
@@ -2457,7 +2457,7 @@ Readability.prototype = {
    *
    * @return void
    **/
-  _cleanConditionally(e, tag) {
+  _cleanConditionally(e, tag, highestScoringCandidate) {
     if (!this._flagIsActive(this.FLAG_CLEAN_CONDITIONALLY)) {
       return;
     }
@@ -2465,8 +2465,6 @@ Readability.prototype = {
     // Gather counts for other typical elements embedded within.
     // Traverse backwards so we can remove nodes at the same time
     // without effecting the traversal.
-    //
-    // TODO: Consider taking into account original contentScore here.
     this._removeNodes(this._getAllNodesWithTag(e, [tag]), function (node) {
       // First check if this node IS data table, in which case don't remove it.
       var isDataTable = function (t) {
@@ -2510,10 +2508,16 @@ Readability.prototype = {
 
       this.log("Cleaning Conditionally", node);
 
-      var contentScore = 0;
-
-      if (weight + contentScore < 0) {
-        return true;
+      if (weight < 0) {
+        // Class weight alone should not discard a layout wrapper whose
+        // only content is the highest-scoring candidate.
+        if (
+          node.children[0] !== highestScoringCandidate ||
+          !this._hasSingleTagInsideElement(node, "DIV")
+        ) {
+          return true;
+        }
+        weight = 0;
       }
 
       if (this._getCharCount(node, ",") < 10) {
