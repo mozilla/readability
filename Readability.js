@@ -789,7 +789,7 @@ Readability.prototype = {
    * @param Element
    * @return void
    **/
-  _prepArticle(articleContent) {
+  _prepArticle(articleContent, articlePath) {
     this._cleanStyles(articleContent);
 
     // Check for data tables before we continue, to avoid removing items in
@@ -833,7 +833,7 @@ Readability.prototype = {
     // that will affect these
     this._cleanConditionally(articleContent, "table");
     this._cleanConditionally(articleContent, "ul");
-    this._cleanConditionally(articleContent, "div");
+    this._cleanConditionally(articleContent, "div", articlePath);
 
     // replace H1 with H2 as H1 should be only title that is displayed separately
     this._replaceNodeTags(
@@ -1030,6 +1030,24 @@ Readability.prototype = {
     return ancestors;
   },
 
+  _getPublisherArticlePath(page) {
+    const hints = page.querySelectorAll
+      ? page.querySelectorAll(".instapaper_body")
+      : this._getAllNodesWithTag(page, ["*"]).filter(node =>
+          /(?:^|\s)instapaper_body(?:\s|$)/.test(node.className)
+        );
+    if (hints.length !== 1 || !this._isProbablyVisible(hints[0])) {
+      return [];
+    }
+
+    // A publisher can wrap the article body in single-child containers for UI behavior.
+    let content = hints[0];
+    while (this._hasSingleTagInsideElement(content, "DIV")) {
+      content = content.children[0];
+    }
+    return [content, ...this._getNodeAncestors(content)];
+  },
+
   /***
    * grabArticle - Using a variety of metrics (content score, classname, element types), find the content that is
    *         most likely to be the stuff a user wants to read. Then return it wrapped up in a div.
@@ -1051,6 +1069,7 @@ Readability.prototype = {
     }
 
     var pageCacheHtml = page.innerHTML;
+    let articlePath = [];
 
     while (true) {
       this.log("Starting grabArticle loop");
@@ -1128,6 +1147,7 @@ Readability.prototype = {
           if (
             this.REGEXPS.unlikelyCandidates.test(matchString) &&
             !this.REGEXPS.okMaybeItsACandidate.test(matchString) &&
+            !articlePath.includes(node) &&
             !this._hasAncestorTag(node, "table") &&
             !this._hasAncestorTag(node, "code") &&
             node.tagName !== "BODY" &&
@@ -1535,7 +1555,7 @@ Readability.prototype = {
         this.log("Article content pre-prep: " + articleContent.innerHTML);
       }
       // So we have all of the content that we need. Now we clean it up for presentation.
-      this._prepArticle(articleContent);
+      this._prepArticle(articleContent, articlePath);
       if (this._debug) {
         this.log("Article content post-prep: " + articleContent.innerHTML);
       }
@@ -1580,6 +1600,14 @@ Readability.prototype = {
         });
 
         if (this._flagIsActive(this.FLAG_STRIP_UNLIKELYS)) {
+          // Try the publisher's explicit article hint before admitting unrelated content.
+          if (!articlePath.length) {
+            articlePath = this._getPublisherArticlePath(page);
+            if (articlePath.length) {
+              continue;
+            }
+          }
+          articlePath = [];
           this._removeFlag(this.FLAG_STRIP_UNLIKELYS);
         } else if (this._flagIsActive(this.FLAG_WEIGHT_CLASSES)) {
           this._removeFlag(this.FLAG_WEIGHT_CLASSES);
@@ -2457,7 +2485,7 @@ Readability.prototype = {
    *
    * @return void
    **/
-  _cleanConditionally(e, tag) {
+  _cleanConditionally(e, tag, articlePath = []) {
     if (!this._flagIsActive(this.FLAG_CLEAN_CONDITIONALLY)) {
       return;
     }
@@ -2468,6 +2496,10 @@ Readability.prototype = {
     //
     // TODO: Consider taking into account original contentScore here.
     this._removeNodes(this._getAllNodesWithTag(e, [tag]), function (node) {
+      if (articlePath.includes(node)) {
+        return false;
+      }
+
       // First check if this node IS data table, in which case don't remove it.
       var isDataTable = function (t) {
         return t._readabilityDataTable;

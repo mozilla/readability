@@ -287,6 +287,35 @@ describe("Readability API", function () {
   describe("#parse", function () {
     var exampleSource = testPages[0].source;
 
+    for (const [name, parseDocument] of [
+      ["DOM", source => new JSDOM(source).window.document],
+      ["JSDOMParser", source => new JSDOMParser().parse(source)],
+    ]) {
+      it(`uses the publisher's article hint before including comments (${name})`, function () {
+        const article =
+          "<p>The article explains how to repair a wooden chair, " +
+          "with examples of how to check every joint, choose a suitable adhesive, " +
+          "and keep the frame square while the adhesive sets.</p>";
+        const comment =
+          "<p>A reader asks whether their table also needs repair, " +
+          "explains how they inherited it, and describes the marks on its legs.</p>";
+        const source = `<html><body><span class="Header-headerHeight"><div>
+          <div class="header"><p>Site menu</p></div>
+          <div class="instapaper_body"><div class="commentOnSelection"><div>
+            ${article.repeat(5)}
+          </div></div></div>
+          <div id="comments">${comment.repeat(12)}</div>
+        </div></span></body></html>`;
+
+        const result = new Readability(parseDocument(source)).parse();
+
+        expect(result.textContent).to.include("repair a wooden chair");
+        expect(result.textContent).not.to.include(
+          "whether their table also needs repair"
+        );
+      });
+    }
+
     it("shouldn't parse oversized documents as per configuration", function () {
       var doc = new JSDOMParser().parse("<html><div>yo</div></html>");
       expect(function () {
