@@ -294,6 +294,44 @@ describe("Readability API", function () {
       }).to.Throw("Aborting parsing document; 2 elements found");
     });
 
+    const documentParsers = {
+      jsdom: source => new JSDOM(source).window.document,
+      JSDOMParser: source => new JSDOMParser().parse(source),
+    };
+
+    for (const [name, parseDocument] of Object.entries(documentParsers)) {
+      it(`joins matching text sections within the same article (${name})`, function () {
+        const introduction =
+          "The morning train left the station on time. It crossed the river, passed the mills, and pulled into the new platform before the commuters had finished their coffee.";
+        const main =
+          "The council plans to extend weekend train service in April, but the timetable still needs final approval. The changes would add a new connection for riders who live east of the river.";
+        const wrap = (text, count) =>
+          `<div class="component"><div class="spacer"><div><div class="rich-text">${`<p>${text}</p>`.repeat(count)}</div></div></div></div>`;
+
+        const doc = parseDocument(`<html><body>
+          <div class="container-with-sidebar"><article><div>
+            ${wrap(introduction, 4)}
+            <div class="illustration"><figure>
+              <img src="/train.jpg" alt="Train at the station" />
+              <figcaption>Train at the station</figcaption>
+            </figure></div>
+            ${wrap(main, 7)}
+            <div class="promo">
+              <a href="/outside">A list of unrelated headlines for readers changing trains</a>
+            </div>
+          </div></article></div>
+        </body></html>`);
+        const article = new Readability(doc).parse();
+
+        expect(article.textContent).to.include(introduction);
+        expect(article.textContent).to.include(main);
+        expect(article.content).to.include("/train.jpg");
+        expect(article.textContent).not.to.include(
+          "A list of unrelated headlines"
+        );
+      });
+    }
+
     it("should run _cleanClasses with default configuration", function () {
       var doc = new JSDOMParser().parse(exampleSource);
       var parser = new Readability(doc);
