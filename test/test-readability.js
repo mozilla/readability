@@ -305,17 +305,17 @@ describe("Readability API", function () {
           "The morning train left the station on time. It crossed the river, passed the mills, and pulled into the new platform before the commuters had finished their coffee.";
         const main =
           "The council plans to extend weekend train service in April, but the timetable still needs final approval. The changes would add a new connection for riders who live east of the river.";
-        const wrap = (text, count) =>
-          `<div class="component"><div class="spacer"><div><div class="rich-text">${`<p>${text}</p>`.repeat(count)}</div></div></div></div>`;
+        const wrap = (text, count, classes) =>
+          `<div class="component"><div class="spacer"><div><div class="${classes}">${`<p>${text}</p>`.repeat(count)}</div></div></div></div>`;
 
         const doc = parseDocument(`<html><body>
           <div class="container-with-sidebar"><article><div>
-            ${wrap(introduction, 4)}
+            ${wrap(introduction, 4, "layout rich-text layout")}
             <div class="illustration"><figure>
               <img src="/train.jpg" alt="Train at the station" />
               <figcaption>Train at the station</figcaption>
             </figure></div>
-            ${wrap(main, 7)}
+            ${wrap(main, 7, "rich-text layout")}
             <div class="promo">
               <a href="/outside">A list of unrelated headlines for readers changing trains</a>
             </div>

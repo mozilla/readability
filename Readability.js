@@ -1033,7 +1033,14 @@ Readability.prototype = {
   },
 
   _findSplitArticleContainer(topCandidate, otherCandidates) {
-    if (topCandidate.tagName !== "DIV" || !topCandidate.className) {
+    if (topCandidate.tagName !== "DIV") {
+      return topCandidate;
+    }
+
+    const classKey = className =>
+      [...new Set(className.match(/[^\t\n\f\r ]+/g))].sort().join(" ");
+    const topClassKey = classKey(topCandidate.className);
+    if (!topClassKey) {
       return topCandidate;
     }
 
@@ -1049,7 +1056,7 @@ Readability.prototype = {
     for (const candidate of otherCandidates) {
       if (
         candidate.tagName !== "DIV" ||
-        candidate.className !== topCandidate.className ||
+        classKey(candidate.className) !== topClassKey ||
         candidate.readability.contentScore < threshold
       ) {
         continue;
