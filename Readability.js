@@ -124,6 +124,8 @@ Readability.prototype = {
   // tight the competition is among candidates.
   DEFAULT_N_TOP_CANDIDATES: 5,
 
+  MINIMUM_SIBLING_SCORE: 10,
+
   // Element tags to score by default.
   DEFAULT_TAGS_TO_SCORE: "section,h2,h3,h4,h5,h6,p,td,pre"
     .toUpperCase()
@@ -1030,6 +1032,60 @@ Readability.prototype = {
     return ancestors;
   },
 
+  _findSplitArticleContainer(topCandidate, otherCandidates) {
+    if (topCandidate.tagName !== "DIV") {
+      return topCandidate;
+    }
+
+    const classKey = className =>
+      [...new Set(className.match(/[^\t\n\f\r ]+/g))].sort().join(" ");
+    const topClassKey = classKey(topCandidate.className);
+    if (!topClassKey) {
+      return topCandidate;
+    }
+
+    const ancestors = this._getNodeAncestors(topCandidate);
+    const article = ancestors.find(node => node.tagName === "ARTICLE");
+    if (!article) {
+      return topCandidate;
+    }
+
+    // Repeated text blocks can sit under separate layout wrappers with low
+    // scores. Join strong blocks of the same class inside one article.
+    const threshold = topCandidate.readability.contentScore * 0.5;
+    for (const candidate of otherCandidates) {
+      if (
+        candidate.tagName !== "DIV" ||
+        classKey(candidate.className) !== topClassKey ||
+        candidate.readability.contentScore < threshold
+      ) {
+        continue;
+      }
+      const relatedAncestors = this._getNodeAncestors(candidate);
+      if (
+        relatedAncestors.find(node => node.tagName === "ARTICLE") === article &&
+        !relatedAncestors.includes(topCandidate) &&
+        !ancestors.includes(candidate)
+      ) {
+        const container = ancestors.find(node =>
+          relatedAncestors.includes(node)
+        );
+        const branch =
+          relatedAncestors[relatedAncestors.indexOf(container) - 1];
+        // If the outer wrapper already has enough score to be considered,
+        // leave it to the usual sibling selection rules.
+        if (
+          (branch?.readability?.contentScore ?? Infinity) <
+          this.MINIMUM_SIBLING_SCORE
+        ) {
+          return container;
+        }
+      }
+    }
+
+    return topCandidate;
+  },
+
   /***
    * grabArticle - Using a variety of metrics (content score, classname, element types), find the content that is
    *         most likely to be the stuff a user wants to read. Then return it wrapped up in a div.
@@ -1389,6 +1445,11 @@ Readability.prototype = {
             }
             parentOfTopCandidate = parentOfTopCandidate.parentNode;
           }
+        } else {
+          topCandidate = this._findSplitArticleContainer(
+            topCandidate,
+            topCandidates.slice(1)
+          );
         }
         if (!topCandidate.readability) {
           this._initializeNode(topCandidate);
@@ -1447,7 +1508,7 @@ Readability.prototype = {
       }
 
       var siblingScoreThreshold = Math.max(
-        10,
+        this.MINIMUM_SIBLING_SCORE,
         topCandidate.readability.contentScore * 0.2
       );
       // Keep potential top candidate's parent node to try to get text direction of it later.
