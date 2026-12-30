@@ -356,6 +356,26 @@ describe("Readability API", function () {
       }).parse().content;
       expect(content).eql(expected_xhtml);
     });
+
+    it("should not reread the text of the same subtrees on deeply nested pages", function () {
+      var depth = 100;
+      var dom = new JSDOM(
+        "<html><head><title>t</title></head><body>" +
+          "<div>".repeat(depth) +
+          "x" +
+          "</div>".repeat(depth) +
+          "</body></html>"
+      );
+      var spy = sinon.spy(Readability.prototype, "_getInnerText");
+      try {
+        new Readability(dom.window.document).parse();
+        // Rereading the descendants of every nested div made this grow
+        // quadratically (about 17000 calls at this depth).
+        expect(spy.callCount).to.be.below(5000);
+      } finally {
+        spy.restore();
+      }
+    });
   });
 });
 
