@@ -2437,17 +2437,36 @@ Readability.prototype = {
     );
   },
 
-  _getTextDensity(e, tags) {
-    var textLength = this._getInnerText(e, true).length;
+  /**
+   * Compute the ratio of text found in descendants matching `tags` to the
+   * total text of `e`.
+   *
+   * @param Element e
+   * @param Array tags
+   * @param Map lengths - optional cache of normalized text lengths per node,
+   *        to avoid re-reading the same subtrees. Only valid as long as the
+   *        text of cached nodes does not change.
+   * @return number
+   **/
+  _getTextDensity(e, tags, lengths) {
+    var getLength = node => {
+      if (!lengths) {
+        return this._getInnerText(node, true).length;
+      }
+      var length = lengths.get(node);
+      if (length === undefined) {
+        length = this._getInnerText(node, true).length;
+        lengths.set(node, length);
+      }
+      return length;
+    };
+    var textLength = getLength(e);
     if (textLength === 0) {
       return 0;
     }
     var childrenLength = 0;
     var children = this._getAllNodesWithTag(e, tags);
-    this._forEachNode(
-      children,
-      child => (childrenLength += this._getInnerText(child, true).length)
-    );
+    this._forEachNode(children, child => (childrenLength += getLength(child)));
     return childrenLength / textLength;
   },
 
@@ -2467,6 +2486,11 @@ Readability.prototype = {
     // without effecting the traversal.
     //
     // TODO: Consider taking into account original contentScore here.
+    //
+    // Nodes are visited in reverse document order, so when a node is examined
+    // only nodes that follow it were removed and its own subtree is unchanged
+    // since the lengths of its descendants were cached.
+    var textLengths = new Map();
     this._removeNodes(this._getAllNodesWithTag(e, [tag]), function (node) {
       // First check if this node IS data table, in which case don't remove it.
       var isDataTable = function (t) {
@@ -2524,14 +2548,11 @@ Readability.prototype = {
         var img = node.getElementsByTagName("img").length;
         var li = node.getElementsByTagName("li").length - 100;
         var input = node.getElementsByTagName("input").length;
-        var headingDensity = this._getTextDensity(node, [
-          "h1",
-          "h2",
-          "h3",
-          "h4",
-          "h5",
-          "h6",
-        ]);
+        var headingDensity = this._getTextDensity(
+          node,
+          ["h1", "h2", "h3", "h4", "h5", "h6"],
+          textLengths
+        );
 
         var embedCount = 0;
         var embeds = this._getAllNodesWithTag(node, [
@@ -2574,7 +2595,7 @@ Readability.prototype = {
         var textishTags = ["SPAN", "LI", "TD"].concat(
           Array.from(this.DIV_TO_P_ELEMS)
         );
-        var textDensity = this._getTextDensity(node, textishTags);
+        var textDensity = this._getTextDensity(node, textishTags, textLengths);
         var isFigureChild = this._hasAncestorTag(node, "figure");
 
         // apply shadiness checks, then check for exceptions
