@@ -2451,6 +2451,39 @@ Readability.prototype = {
     return childrenLength / textLength;
   },
 
+  // Only count fragment links in prose, not standalone links or navigation.
+  _getParagraphLinkTargets(article) {
+    const targets = new Set();
+    if (this._doc.baseURI !== this._doc.documentURI) {
+      return targets;
+    }
+    for (const paragraph of this._getAllNodesWithTag(article, ["p"])) {
+      if (
+        !paragraph.children.length ||
+        !this._someNode(
+          paragraph.childNodes,
+          child =>
+            child.nodeType === this.TEXT_NODE &&
+            /[\p{L}\p{N}]/u.test(child.textContent)
+        ) ||
+        this._hasAncestorTag(paragraph, "nav", -1)
+      ) {
+        continue;
+      }
+      for (const child of paragraph.children) {
+        const href = child.tagName === "A" && child.getAttribute("href");
+        if (
+          href &&
+          this.REGEXPS.hashUrl.test(href) &&
+          child.textContent.trim()
+        ) {
+          targets.add(href.slice(1));
+        }
+      }
+    }
+    return targets;
+  },
+
   /**
    * Clean an element of all tags of type "tag" if they look fishy.
    * "Fishy" is an algorithm based on content length, classnames, link density, number of images & embeds, etc.
@@ -2462,6 +2495,7 @@ Readability.prototype = {
       return;
     }
 
+    let paragraphLinkTargets;
     // Gather counts for other typical elements embedded within.
     // Traverse backwards so we can remove nodes at the same time
     // without effecting the traversal.
@@ -2635,6 +2669,30 @@ Readability.prototype = {
         };
 
         var haveToRemove = shouldRemoveNode();
+
+        // A self-linked subheading was wrapped in a paragraph by _grabArticle.
+        // Keep its text and id if another paragraph links here.
+        if (
+          haveToRemove &&
+          tag === "div" &&
+          node.id &&
+          this._hasSingleTagInsideElement(node, "P") &&
+          this._hasSingleTagInsideElement(node.firstElementChild, "A")
+        ) {
+          const link = node.firstElementChild.firstElementChild;
+          if (
+            !link.children.length &&
+            innerText &&
+            innerText === this._getInnerText(link) &&
+            link.getAttribute("href") === "#" + node.id &&
+            !this._hasAncestorTag(node, "nav", -1)
+          ) {
+            if (!paragraphLinkTargets) {
+              paragraphLinkTargets = this._getParagraphLinkTargets(e);
+            }
+            return !paragraphLinkTargets.has(node.id);
+          }
+        }
 
         // Allow simple lists of images to remain in pages
         if (isList && haveToRemove) {
