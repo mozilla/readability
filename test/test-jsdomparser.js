@@ -14,6 +14,13 @@ var BASETESTCASE =
 var baseDoc = new JSDOMParser().parse(BASETESTCASE, "http://fakehost/");
 
 describe("Test JSDOM functionality", function () {
+  it("should serialize text tracks as void elements", function () {
+    var tracks = '<track src="en.vtt"/><track src="fr.vtt"/>';
+    var doc = new JSDOMParser().parse("<video>" + tracks + "</video>");
+    var video = doc.getElementsByTagName("video")[0];
+    expect(video.innerHTML).to.equal(tracks);
+  });
+
   function nodeExpect(actual, expected) {
     try {
       expect(actual).eql(expected);

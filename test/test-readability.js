@@ -287,6 +287,18 @@ describe("Readability API", function () {
   describe("#parse", function () {
     var exampleSource = testPages[0].source;
 
+    it("should resolve caption tracks against the same base as the video", function () {
+      var dom = new JSDOM(
+        '<base href="/media/"><article><p>A recording with captions.</p>' +
+          '<video src="talk.mp4"><track kind="captions" src="en.vtt"></video></article>',
+        { url: "https://example.org/posts/talk" }
+      );
+      var article = new Readability(dom.window.document).parse();
+      expect(article.content).to.include(
+        'src="https://example.org/media/en.vtt"'
+      );
+    });
+
     it("shouldn't parse oversized documents as per configuration", function () {
       var doc = new JSDOMParser().parse("<html><div>yo</div></html>");
       expect(function () {
