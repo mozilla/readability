@@ -507,6 +507,7 @@ Readability.prototype = {
       "video",
       "audio",
       "source",
+      "track",
     ]);
 
     this._forEachNode(medias, function (media) {

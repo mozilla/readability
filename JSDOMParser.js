@@ -279,6 +279,7 @@
     meta: true,
     param: true,
     source: true,
+    track: true,
     wbr: true,
   };
 
